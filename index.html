@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glossy Cylinder Slider</title>
+<style>
+:root {
+  --accent: #3b82f6;
+  --bg: #e6eefc;
+}
+body {
+  font-family: system-ui, sans-serif;
+  background: #f5f7fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+}
+.slider-card {
+  background: #fff;
+  padding: 50px;
+  border-radius: 14px;
+  box-shadow: 1 500px 18px rgba(234, 12, 12, 0.08);
+  width: 380px;
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.label-input {
+  width: 60px;
+  padding: 4px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  text-align: center;
+}
+.value-display {
+  margin-left: auto;
+  font-weight: bold;
+  font-size: 14px;
+}
+.theme-btn, .percent-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background: var(--accent);
+  color: #fff;
+}
+.track-wrap {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+}
+.track {
+  position: relative;
+  height: 20px;
+  width: 100%;
+  background: var(--bg);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,0.15);
+}
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 10px;
+  box-shadow: inset 0 -2px 3px rgba(255,255,255,0.5),
+              inset 0 2px 3px rgba(0,0,0,0.15);
+}
+.thumb {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 24px;
+  background: linear-gradient(180deg,#fff,#f0f4ff);
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+.thumb-label {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--accent);
+}
+</style>
+</head>
+<body>
+<div class="slider-card">
+  <div class="top-row">
+    <button class="theme-btn" id="theme-btn">Colors</button>
+    <button class="percent-btn" id="percent-btn">Show %</button>
+  </div>
+  <div class="top-row">
+    <input type="number" step="0.0001" class="label-input" id="input-min" value="0">
+    <div class="value-display" id="current-value">0</div>
+    <input type="number" step="0.0001" class="label-input" id="input-max" value="100">
+  </div>
+  
+  <div class="track-wrap">
+    <div class="track" id="track">
+      <div class="fill" id="fill"></div>
+    </div>
+    <div class="thumb" id="thumb">
+      <div class="thumb-label" id="thumb-label">0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  let min = 0, max = 100, value = 50;
+  let showPercent = false;
+  const colors = ["#3b82f6","#f97316","#22c55e","#a855f7","#ef4444","#14b8a6"];
+  let colorIndex = 0;
+
+  const track = document.getElementById("track");
+  const thumb = document.getElementById("thumb");
+  const fill = document.getElementById("fill");
+  const label = document.getElementById("thumb-label");
+  const display = document.getElementById("current-value");
+  const inputMin = document.getElementById("input-min");
+  const inputMax = document.getElementById("input-max");
+  const themeBtn = document.getElementById("theme-btn");
+  const percentBtn = document.getElementById("percent-btn");
+
+  function clamp(v,a,b){ return Math.min(b, Math.max(a, v)); }
+  function pctFromValue(v){ return (v - min) / (max - min); }
+  function valueFromPct(p){ return min + p * (max - min); }
+  function updateUI(){
+    const p = pctFromValue(value) * 100;
+    thumb.style.left = `${p}%`;
+    fill.style.width = `${p}%`;
+    display.textContent = value.toFixed(2);
+    label.textContent = showPercent ? `${Math.round(p)}%` : value.toFixed(2);
+  }
+  function setValueFromClientX(x){
+    const rect = track.getBoundingClientRect();
+    let p = clamp((x - rect.left) / rect.width, 0, 1);
+    value = clamp(Number(valueFromPct(p).toFixed(2)), min, max);
+    updateUI();
+  }
+  // Drag events
+  let dragging = false;
+  thumb.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    dragging = true;
+    thumb.setPointerCapture(e.pointerId);
+  });
+  thumb.addEventListener("pointermove", e => {
+    if (dragging) setValueFromClientX(e.clientX);
+  });
+  thumb.addEventListener("pointerup", e => {
+    dragging = false;
+    thumb.releasePointerCapture(e.pointerId);
+  });
+  track.addEventListener("click", e => setValueFromClientX(e.clientX));
+
+  // Input min/max
+  inputMin.addEventListener("change", () => {
+    min = parseFloat(inputMin.value) || 0;
+    value = clamp(value, min, max);
+    updateUI();
+  });
+  inputMax.addEventListener("change", () => {
+    max = parseFloat(inputMax.value) || 0;
+    value = clamp(value, min, max);
+    updateUI();
+  });
+
+  // Theme change
+  themeBtn.addEventListener("click", () => {
+    colorIndex = (colorIndex + 1) % colors.length;
+    document.documentElement.style.setProperty("--accent", colors[colorIndex]);
+  });
+
+  // Percent toggle
+  percentBtn.addEventListener("click", () => {
+    showPercent = !showPercent;
+    percentBtn.textContent = showPercent ? "Show Value" : "Show %";
+    updateUI();
+  });
+
+  updateUI();
+})();
+</script>
+</body>
+</html>
